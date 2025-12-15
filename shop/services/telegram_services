@@ -1,0 +1,30 @@
+# shop/services/telegram_service.py
+from django.conf import settings
+from telebot import TeleBot, types
+from shop.models import Order
+
+BOT = TeleBot(settings.TELEGRAM_BOT_TOKEN, threaded=False)
+
+def build_status_markup(order_id):
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton("✅ To'lov tasdiqlash", callback_data=f"status_paid_{order_id}"))
+    markup.add(types.InlineKeyboardButton("🟡 Tayyorlanmoqda", callback_data=f"status_processing_{order_id}"))
+    markup.add(types.InlineKeyboardButton("📦 Yetkazilmoqda", callback_data=f"status_shipping_{order_id}"))
+    markup.add(types.InlineKeyboardButton("🚚 Yetkazib berildi", callback_data=f"status_delivered_{order_id}"))
+    markup.add(types.InlineKeyboardButton("❌ Bekor qilish", callback_data=f"status_canceled_{order_id}"))
+    return markup
+
+def send_order_to_admin_sync(order_id):
+    order = Order.objects.filter(id=order_id).prefetch_related("items").first()
+    if not order:
+        return
+    items_str = "\n".join([f"• {it.product_name} x{it.quantity} = {it.product_price * it.quantity} UZS" for it in order.items.all()])
+    tg_username = order.telegram_username or "Kiritilmagan"
+    message = f"🛍 Yangi buyurtma #{order.id}\nIsm: {order.customer_name}\nTel: {order.phone}\nTelegram: {tg_username}\nSumma: {order.total_amount} UZS\n\n{items_str}\nHolat: {order.get_status_display()}"
+    markup = build_status_markup(order.id)
+    for admin in settings.TELEGRAM_ADMIN_CHAT_ID:
+        try:
+            BOT.send_message(admin, message, parse_mode="Markdown", reply_markup=markup)
+        except Exception as e:
+            # log error
+            print("Telegram send error:", e)

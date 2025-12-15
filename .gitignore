@@ -1,0 +1,7 @@
+.venv
+.idea
+shop/test.txt
+db.sqlite3
+__pycache__/
+*.pyc
+products
