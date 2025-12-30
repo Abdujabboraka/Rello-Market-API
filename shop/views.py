@@ -1,6 +1,7 @@
 # DJANGO SHORTCUTS
 from django.shortcuts import render
 from django.db import transaction  # << YANGI
+from rest_framework.views import APIView
 
 # DJANGO AUTH
 from django.contrib.auth import authenticate, get_user_model
